@@ -8,7 +8,7 @@
 
   var RX_RUA = /(^|[^a-z0-9])(rua|r(?=[\s.])|av|avenida|avda|travessa|trav|tv|alameda|al(?=[\s.])|estrada|estr|rodovia|rod|praca|pca|largo|viela|beco|servidao|passagem|ladeira|caminho)(?![a-z])\.?/;
   var RX_BAIRRO = /(^|[^a-z])(bairro|jd|jardim|vl|vila|parque|pq|centro|residencial|conj|conjunto|cond|condominio|loteamento|setor|chacara|nucleo|cohab|cdhu|bloco|apto|ap|apartamento|lote|cep|numero|n[o°º]\.?\s*\d)(?![a-z])/;
-  var RX_COMIDA = /(^|[^a-z])(pizzas?|calabresa|mussarela|mucarela|muzzarela|frango|catupiry|portuguesa|marguerita|margherita|queijos?|bacon|borda|refri|refrigerante|coca|guarana|esfihas?|grande|media|broto|familia|metade|sabor|sabores|pix|cartao|credito|debito|dinheiro|troco|quero|queria|gostaria|pedido|pedir|obrigad[oa]|boa noite|boa tarde|bom dia|oi|ola|tudo bem|cardapio|valor|quanto|aceita|maquininha|pagamento|pagar)(?![a-z])/;
+  var RX_COMIDA = /(^|[^a-z])(pizzas?|calabresa|mussarela|mucarela|muzzarela|frango|catupiry|portuguesa|marguerita|margherita|queijos?|bacon|borda|refri|refrigerante|coca|guarana|esfihas?|broto|metade|sabores|pix|cartao|credito|debito|dinheiro|troco|quero|queria|gostaria|pedido|pedir|obrigad[oa]|boa noite|boa tarde|bom dia|oi|ola|tudo bem|cardapio|valor|quanto|aceita|maquininha|pagamento|pagar|pago|paga)(?![a-z])/;
   var RX_ROTULO = /(^|[^a-z])(endereco|end\s*[:.]|entreg(a|ar|ue|uem)\s+(na|no|em|pra|para)|moro\s+(na|no|em)|fica\s+(na|no|em)|localizacao)/;
   var RX_REF = /(^|[^a-z])(ref|referencia|prox|proximo|proxima|perto|em frente|ao lado|esquina|atras)(?![a-z])/;
   var RX_FONE = /\(?\b\d{2}\)?\s*9?\d{4}[-\s]?\d{4}\b/;
@@ -53,11 +53,12 @@
   function pontua(l) {
     var n = sem(l), s = 0;
     if (RX_FONE.test(l) && !RX_RUA.test(n)) return -5;
+    var temRua = RX_RUA.test(n);
     if (RX_ROTULO.test(n)) s += 6;
-    if (RX_RUA.test(n)) s += 4;
+    if (temRua) s += 4;
     if (/(^|\D)\d{1,5}[a-z]?(?!\d)/.test(n)) s += 2;
     if (RX_BAIRRO.test(n)) s += 2;
-    if (RX_COMIDA.test(n)) s -= 4;
+    if (RX_COMIDA.test(n) && !temRua) s -= 4;
     if (/https?:\/\//.test(n)) s -= 4;
     if (l.length > 160) s -= 2;
     return s;
@@ -77,11 +78,20 @@
       if (r) { s = s.slice(r[1].length); n = n.slice(r[1].length); }
     }
 
-    var cm = RX_COMIDA.exec(n);
-    if (cm) {
-      var p = cm.index + cm[1].length, corte = p, rx = /[,;.!?](\s|$)/g, x;
-      while ((x = rx.exec(n)) && x.index < p) { if (x.index > 3) corte = x.index; }
-      s = s.slice(0, corte); n = n.slice(0, corte);
+    var sep = /[,;!?]|\.(?=\s|$)|\s[-–—]\s/g, x, cortes = [];
+    while ((x = sep.exec(n))) if (x.index > 3) cortes.push(x.index);
+    for (var q = 0; q < cortes.length; q++) {
+      var trecho = n.slice(cortes[q] + 1, q + 1 < cortes.length ? cortes[q + 1] : n.length);
+      if (RX_COMIDA.test(trecho) && !RX_RUA.test(trecho)) { s = s.slice(0, cortes[q]); n = n.slice(0, cortes[q]); break; }
+    }
+    var mr = RX_RUA.exec(n), cm = RX_COMIDA.exec(n);
+    if (mr && cm && cm.index > mr.index + mr[0].length + 4) {
+      // corta logo depois do número da casa, se ele vier antes do resto do pedido
+      var p = cm.index + cm[1].length, rn = /\d{1,5}[a-z]?\b/g, y, fim = -1;
+      rn.lastIndex = mr.index + mr[0].length;
+      while ((y = rn.exec(n)) && y.index < p) fim = y.index + y[0].length;
+      if (fim > 0) p = fim;
+      s = s.slice(0, p); n = n.slice(0, p);
     }
 
     var rf = RX_REF.exec(n);
