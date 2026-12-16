@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Taxa de entrega</title>
+<meta name="description" content="Cole a mensagem do cliente e veja na hora os km da rota, a taxa de entrega e a resposta pronta pra mandar no WhatsApp.">
+<meta name="theme-color" content="#d6311f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" id="appleIcon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Taxa">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--tomate:#d6311f;--tomate2:#b5240f;--chao:#f4f3f0;--papel:#fff;--tinta:#231c19;--mudo:#6f6560;--linha:#e6e0dc;--manj:#2f7a3b;--manjbg:#e3f1e5;--aviso:#7a4b00;--avisobg:#fff1d6;--sombra:0 1px 0 rgba(35,28,25,.06),0 10px 30px -12px rgba(35,28,25,.25)}
+@media (prefers-color-scheme:dark){:root{--tomate:#e2452f;--tomate2:#c5321d;--chao:#17110f;--papel:#231b18;--tinta:#f4eee9;--mudo:#b3a69e;--linha:#3a2f2a;--manj:#74c784;--manjbg:#173222;--aviso:#ffc970;--avisobg:#3a2a0e;--sombra:0 10px 30px -12px rgba(0,0,0,.6)}}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--chao);color:var(--tinta);font:16px/1.5 Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,.cond{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:48px;padding:0 18px;font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-size:19px;letter-spacing:.01em;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button svg{width:20px;height:20px;flex:none}
+:focus-visible{outline:3px solid var(--tomate);outline-offset:2px}
+input,textarea,select{width:100%;font-size:16px;background:var(--papel);border:1.5px solid var(--linha);border-radius:12px;padding:12px 14px}
+input::placeholder,textarea::placeholder{color:var(--mudo);opacity:.8}
+textarea{resize:vertical}
+label{display:block;font-size:15px;font-weight:600;margin:0 0 6px}
+.hide{display:none!important}
+.pri{background:var(--tomate);color:#fff}
+.pri:hover{background:var(--tomate2)}
+.pri:disabled{opacity:.65;cursor:progress}
+.sec{background:transparent;color:var(--tinta);border:1.5px solid var(--linha)}
+.sec:hover{border-color:var(--mudo)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.faixa{background:var(--tomate);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 96px}
+.faixa .in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:14px}
+.titulo{flex:1}
+.titulo h1{margin:0;font-size:clamp(30px,6vw,44px);line-height:1;font-weight:800;letter-spacing:.005em}
+.titulo p{margin:3px 0 0;font-size:14px;opacity:.92;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.faixa button{background:rgba(255,255,255,.14);color:#fff;border:1.5px solid rgba(255,255,255,.45);font-size:17px;padding:0 14px}
+.faixa button:hover{background:rgba(255,255,255,.24)}
+.faixa .so-pc{display:none}
+@media (min-width:640px){.faixa .so-pc{display:inline}}
+@media (min-width:960px){.faixa{padding-bottom:150px;padding-top:24px}}
+</style>
+<header class="faixa">
+  <div class="in">
+    <div class="titulo">
+      <h1>Taxa de entrega</h1>
+      <p id="saida">Carregando…</p>
+    </div>
+    <button id="bInstalar" type="button" class="hide" aria-label="Instalar app">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg><span class="so-pc">Instalar</span>
+    </button>
+    <button id="bAjustes" type="button" aria-label="Ajustes">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span class="so-pc">Ajustes</span>
+    </button>
+  </div>
+</header>
+
+<style>
+main{max-width:1180px;margin:-80px auto 0;padding:0 14px calc(32px + env(safe-area-inset-bottom));display:grid;gap:16px;grid-template-columns:minmax(0,1fr);grid-template-areas:"msg" "res" "mapa" "hist"}
+@media (min-width:960px){main{margin-top:-128px;gap:22px;padding-inline:20px;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-areas:"msg res" "mapa res" "mapa hist";grid-template-rows:auto auto 1fr;align-items:start}}
+.painel{background:var(--papel);border-radius:20px;box-shadow:var(--sombra);padding:18px}
+@media (min-width:960px){.painel{padding:24px}}
+.painel h2{margin:0 0 12px;font-size:24px;line-height:1.1;font-weight:700}
+#pMsg{grid-area:msg}
+#msg{min-height:150px;line-height:1.45}
+@media (min-width:960px){#msg{min-height:210px}}
+.linha2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;margin-top:12px;align-items:end}
+.reais{position:relative}
+.reais span{position:absolute;left:14px;bottom:13px;color:var(--mudo);font-weight:600;pointer-events:none}
+.reais input{padding-left:40px}
+#bCalc{width:100%;font-size:21px}
+.dica{font-size:14px;color:var(--mudo);margin:12px 0 0}
+#bLimpar{min-height:auto;padding:0;background:none;color:var(--mudo);font:600 14px Barlow,sans-serif;text-decoration:underline;text-underline-offset:3px;margin-left:6px}
+</style>
+<main>
+  <section class="painel" id="pMsg" aria-labelledby="hMsg">
+    <h2 id="hMsg">Mensagem do cliente</h2>
+    <label for="msg" class="hide">Mensagem do cliente</label>
+    <textarea id="msg" placeholder="Cole aqui a mensagem do cliente do jeito que chegou: endereço, CEP ou link de localização."></textarea>
+    <div class="linha2">
+      <div class="reais">
+        <label for="pedido">Valor do pedido</label>
+        <span>R$</span>
+        <input id="pedido" inputmode="decimal" placeholder="opcional" autocomplete="off">
+      </div>
+      <button id="bCalc" class="pri" type="button">Calcular taxa</button>
+    </div>
+    <p class="dica">Colou, calculou. No PC, <b>Ctrl + Enter</b> também calcula.<button id="bLimpar" type="button">Limpar</button></p>
+  </section>
+
+<style>
+.bilhete{grid-area:res;filter:drop-shadow(0 1px 0 rgba(35,28,25,.08)) drop-shadow(0 12px 22px rgba(35,28,25,.18))}
+@media (prefers-color-scheme:dark){.bilhete{filter:drop-shadow(0 12px 22px rgba(0,0,0,.55))}}
+#res{position:relative;background:var(--papel);border-radius:20px 20px 0 0;padding:20px 18px 34px;
+  -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 12px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/20px 12px repeat-x;
+  mask:linear-gradient(#000 0 0) top/100% calc(100% - 12px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/20px 12px repeat-x}
+@media (min-width:960px){#res{padding:26px 28px 40px}}
+.cab{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.cab .rot{font:700 18px "Barlow Condensed",sans-serif;color:var(--mudo)}
+.chip{font:700 15px "Barlow Condensed",sans-serif;border-radius:999px;padding:5px 12px;display:inline-flex;align-items:center;gap:6px}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.chip.ok{background:var(--manjbg);color:var(--manj)}
+.chip.fora{background:var(--tinta);color:var(--papel)}
+.preco{font:800 clamp(64px,17vw,104px)/.92 "Barlow Condensed",sans-serif;margin:10px 0 4px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.preco small{font-size:.42em;font-weight:700;margin-right:6px;vertical-align:.95em}
+.preco.fora{font-size:clamp(46px,11vw,68px)}
+.km{font-size:18px;font-weight:600;margin:0}
+.picote{border:0;border-top:2px dashed var(--linha);margin:18px -4px}
+dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;font-size:16px}
+dt{color:var(--mudo)}
+dd{margin:0;overflow-wrap:anywhere}
+.av{background:var(--avisobg);color:var(--aviso);border-radius:12px;padding:10px 12px;font-size:15px;margin:14px 0 0}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:17px;font-variant-numeric:tabular-nums}
+.tot.g{font:800 26px "Barlow Condensed",sans-serif;border-top:2px solid var(--tinta);margin-top:8px;padding-top:8px}
+#resp{min-height:96px;overflow:hidden;background:var(--chao);border-color:transparent}
+#bCopiar{width:100%;margin-top:10px;font-size:21px}
+#bCopiar.feito{background:var(--manj)}
+.vazio{text-align:center;padding:26px 8px 12px}
+.vazio svg{width:64px;height:64px;color:var(--linha)}
+.vazio p{color:var(--mudo);margin:10px auto 0;max-width:30ch;font-size:17px}
+.passos{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
+.passos li{display:flex;align-items:center;gap:10px;color:var(--mudo);font-weight:600}
+.passos li::before{content:"";width:12px;height:12px;border-radius:50%;border:2px solid currentColor;flex:none}
+.passos li.at{color:var(--tinta)}
+.passos li.at::before{border-color:var(--tomate);border-top-color:transparent;animation:gira .7s linear infinite}
+.passos li.ok{color:var(--manj)}
+.passos li.ok::before{background:currentColor}
+@keyframes gira{to{transform:rotate(360deg)}}
+.erro{background:var(--avisobg);color:var(--aviso);border-radius:14px;padding:14px;font-size:16px;margin:0}
+.imprime{animation:imprime .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes imprime{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}
+</style>
+  <div class="bilhete">
+  <section id="res" aria-live="polite" aria-label="Resultado">
+    <div id="estVazio" class="vazio">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+      <p>Cole a mensagem do cliente e a taxa aparece aqui, com a resposta pronta pra mandar.</p>
+    </div>
+
+    <div id="estBusca" class="hide">
+      <div class="cab"><span class="rot">Calculando</span></div>
+      <ul class="passos" id="passos">
+        <li data-p="ler">Lendo a mensagem</li>
+        <li data-p="mapa">Achando o endereço no mapa</li>
+        <li data-p="rota">Calculando a rota da pizzaria até lá</li>
+      </ul>
+    </div>
+
+    <div id="estErro" class="hide">
+      <div class="cab"><span class="rot">Não deu pra calcular</span></div>
+      <p class="erro" id="erroTxt" style="margin-top:12px"></p>
+    </div>
+
+    <div id="estOk" class="hide">
+      <div class="cab">
+        <span class="rot">Taxa de entrega</span>
+        <span class="chip ok" id="rChip">Dentro da área</span>
+      </div>
+      <p class="preco" id="rPreco"></p>
+      <p class="km" id="rKm"></p>
+      <div id="rAvisos"></div>
+      <hr class="picote">
+      <dl>
+        <dt>Endereço</dt><dd id="rEnd"></dd>
+        <dt class="xComp">Complemento</dt><dd class="xComp" id="rComp"></dd>
+        <dt class="xRef">Referência</dt><dd class="xRef" id="rRef"></dd>
+      </dl>
+      <div id="totais" class="hide">
+        <hr class="picote">
+        <div class="tot"><span>Pedido</span><span id="tPed"></span></div>
+        <div class="tot"><span>Entrega</span><span id="tEnt"></span></div>
+        <div class="tot g"><span>Total</span><span id="tTot"></span></div>
+      </div>
+      <hr class="picote">
+      <label for="resp">Resposta pro cliente</label>
+      <textarea id="resp"></textarea>
+      <button id="bCopiar" class="pri" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg><span>Copiar resposta</span>
+      </button>
+    </div>
+  </section>
+  </div>
+
+<style>
+#pMapa{grid-area:mapa;padding:0;overflow:hidden}
+#mapa{height:300px;background:var(--chao)}
+@media (min-width:960px){#mapa{height:400px}}
+.mapa-pe{padding:14px 18px 18px}
+.mapa-pe p{margin:0 0 12px;color:var(--mudo);font-size:15px}
+.busca{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.pino{width:30px;height:40px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.pino.loja{width:34px;height:34px}
+.leaflet-container{font:14px Barlow,sans-serif}
+.leaflet-tooltip.etq{font:700 14px "Barlow Condensed",sans-serif;border:0;border-radius:8px;padding:2px 8px;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+@media (prefers-color-scheme:dark){.leaflet-tile-pane{filter:brightness(.78) contrast(1.08) saturate(.85)}}
+</style>
+  <section class="painel" id="pMapa" aria-label="Mapa">
+    <div id="mapa" role="application" aria-label="Mapa com a pizzaria e o cliente"></div>
+    <div class="mapa-pe">
+      <p>O pino caiu no lugar errado? Toque no mapa no ponto certo ou arraste o pino do cliente.</p>
+      <div class="busca">
+        <label for="q" class="hide">Buscar outro endereço</label>
+        <input id="q" placeholder="Ou digite o endereço certo aqui" autocomplete="off">
+        <button id="bBuscar" class="sec" type="button">Buscar</button>
+      </div>
+    </div>
+  </section>
+
+<style>
+#hist{grid-area:hist}
+#hist h2{font-size:21px}
+#lista{list-style:none;margin:0;padding:0}
+#lista li+li{border-top:1.5px solid var(--linha)}
+#lista button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;padding:10px 2px;cursor:pointer;min-height:48px}
+#lista button:focus-visible{outline:3px solid var(--tomate);outline-offset:-3px;border-radius:8px}
+#lista .e{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+#lista .v{font:800 20px "Barlow Condensed",sans-serif;text-align:right;grid-row:span 2;align-self:center}
+#lista .k{color:var(--mudo);font-size:14px}
+.creditos{grid-column:1/-1;text-align:center;color:var(--mudo);font-size:13px;margin:4px 0 0}
+.creditos a{color:inherit}
+</style>
+  <section class="painel hide" id="hist" aria-labelledby="hHist">
+    <h2 id="hHist">Últimas consultas</h2>
+    <ul id="lista"></ul>
+  </section>
+  <p class="creditos">Mapa © <a href="https://www.openstreetmap.org/copyright">colaboradores do OpenStreetMap</a>. Rotas por OSRM. CEP por ViaCEP.</p>
+</main>
+
+<style>
+#cfg{position:fixed;inset:0;z-index:1000;background:rgba(20,14,12,.55);display:flex;align-items:flex-end;justify-content:center}
+#cfg .folha{background:var(--papel);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom));animation:sobe .3s cubic-bezier(.2,.8,.2,1)}
+@media (min-width:700px){#cfg{align-items:center;padding:20px}#cfg .folha{border-radius:22px;padding:28px}}
+@keyframes sobe{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+#cfg h2{margin:0;font-size:30px;font-weight:800}
+#cfg .sub{color:var(--mudo);margin:4px 0 18px}
+.campo{margin:0 0 16px}
+.ajuda{font-size:14px;color:var(--mudo);margin:6px 0 0}
+.achou{font-size:14px;color:var(--manj);font-weight:600;margin:6px 0 0}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--chao);border-radius:14px;padding:4px;gap:4px}
+.seg label{margin:0;text-align:center;border-radius:10px;padding:11px 6px;cursor:pointer;font:700 17px "Barlow Condensed",sans-serif}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg label:has(input:checked){background:var(--tomate);color:#fff}
+.seg label:has(input:focus-visible){outline:3px solid var(--tomate);outline-offset:2px}
+.fx{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 48px;gap:8px;align-items:center;margin-bottom:8px}
+.fx .t{font-size:14px;color:var(--mudo);font-weight:600}
+.x{background:var(--chao);padding:0;color:var(--mudo)}
+.g2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.acoes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.compart{margin-top:22px;padding-top:18px;border-top:2px dashed var(--linha)}
+.compart button{width:100%}
+</style>
+<div id="cfg" class="hide" role="dialog" aria-modal="true" aria-labelledby="hCfg">
+  <div class="folha">
+    <h2 id="hCfg">Ajustes</h2>
+    <p class="sub" id="cfgSub">Ficam salvos neste aparelho.</p>
+
+    <div class="campo">
+      <label for="cOrigem">Endereço da pizzaria</label>
+      <input id="cOrigem" placeholder="Rua, número e bairro" autocomplete="off">
+      <p class="achou hide" id="cAchou"></p>
+      <p class="ajuda">Se o ponto não ficar exato, cole as coordenadas do Google Maps (botão direito no lugar → clicar nos números).</p>
+    </div>
+    <div class="campo">
+      <label for="cCidade">Cidade</label>
+      <input id="cCidade" autocomplete="off">
+    </div>
+
+    <div class="campo">
+      <label id="lModo">Como vocês cobram a entrega</label>
+      <div class="seg" role="radiogroup" aria-labelledby="lModo">
+        <label><input type="radio" name="modo" id="mFaixas" value="faixas">Por faixa de km</label>
+        <label><input type="radio" name="modo" id="mKm" value="km">Valor por km</label>
+      </div>
+    </div>
+
+    <div class="campo" id="blocoFaixas">
+      <div class="fx"><span class="t">Até quantos km</span><span class="t">Taxa (R$)</span><span></span></div>
+      <div id="faixas"></div>
+      <button type="button" class="sec" id="bAddFaixa">Adicionar faixa</button>
+    </div>
+
+    <div class="campo hide" id="blocoKm">
+      <div class="g2">
+        <div><label for="cBase">Taxa mínima (R$)</label><input id="cBase" inputmode="decimal"></div>
+        <div><label for="cInclui">Km inclusos na mínima</label><input id="cInclui" inputmode="decimal"></div>
+        <div><label for="cPorKm">R$ por km a mais</label><input id="cPorKm" inputmode="decimal"></div>
+      </div>
+    </div>
+
+    <div class="g2 campo">
+      <div><label for="cMax">Entrega até (km)</label><input id="cMax" inputmode="decimal" placeholder="Sem limite"></div>
+      <div><label for="cArred">Arredondar a taxa</label>
+        <select id="cArred"><option value="0">Não arredondar</option><option value="0.5">De R$ 0,50 em R$ 0,50</option><option value="1">Pra reais inteiros</option></select>
+      </div>
+    </div>
+
+    <div class="campo">
+      <label for="cMsg">Resposta quando entrega</label>
+      <textarea id="cMsg" rows="2"></textarea>
+      <p class="ajuda">{taxa} vira o valor e {km} vira a distância.</p>
+    </div>
+    <div class="campo">
+      <label for="cMsgFora">Resposta quando fica fora da área</label>
+      <textarea id="cMsgFora" rows="2"></textarea>
+    </div>
+
+    <p class="erro hide" id="cfgErro"></p>
+    <div class="acoes" style="margin-top:14px">
+      <button type="button" class="sec" id="bFechar">Fechar</button>
+      <button type="button" class="pri" id="bSalvar">Salvar</button>
+    </div>
+
+    <div class="compart">
+      <label>Usar os mesmos ajustes em outro celular</label>
+      <p class="ajuda" style="margin:0 0 10px">Copie o link e abra no outro aparelho: ele já chega configurado.</p>
+      <button type="button" class="sec" id="bLink">Copiar link com os ajustes</button>
+    </div>
+  </div>
+</div>
+
+<style>
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--tinta);color:var(--papel);padding:12px 18px;border-radius:12px;font-weight:600;z-index:1100;max-width:calc(100% - 32px);box-shadow:0 8px 24px rgba(0,0,0,.3)}
+</style>
+<div id="toast" class="hide" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="parser.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const L_ = window.L;
+const brl = n => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
+const kmTxt = n => String(Math.round(n * 10) / 10).replace('.', ',');
+const num = s => { const t = String(s == null ? '' : s).replace(/[^\d,.-]/g, ''); const n = parseFloat(/,/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t); return isFinite(n) ? n : 0; };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sem = Leitor.sem;
+
+/* ---------- ajustes (salvos neste aparelho) ---------- */
+const CENTRO = { lat: -23.5015, lng: -47.4526 };   // Sorocaba
+const PADRAO = {
+  origem: '', origemFmt: '', lat: null, lng: null, cidade: 'Sorocaba - SP',
+  modo: 'faixas', faixas: [{ ate: 2, valor: 5 }, { ate: 4, valor: 7 }, { ate: 6, valor: 9 }, { ate: 8, valor: 12 }],
+  base: 5, incluiKm: 2, porKm: 1.5, maxKm: 10, arred: 0.5,
+  msg: 'A taxa de entrega pro seu endereço fica R$ {taxa} ({km} km).',
+  msgFora: 'Poxa, seu endereço fica a {km} km e está fora da nossa área de entrega. Se quiser, pode retirar aqui na pizzaria!'
+};
+const K = 'taxaEntregaCfg', KH = 'taxaEntregaHist';
+const guarda = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+let cfg = Object.assign({}, PADRAO, guarda.get(K) || {});
+const perto = () => cfg.lat != null ? { lat: cfg.lat, lng: cfg.lng } : CENTRO;
+
+// ajustes vindos de um link (#ajustes=...)
+(() => {
+  const m = location.hash.match(/^#ajustes=([\w-]+)/);
+  if (!m) return;
+  try {
+    const b = m[1].replace(/-/g, '+').replace(/_/g, '/');
+    const novo = JSON.parse(decodeURIComponent(escape(atob(b))));
+    cfg = Object.assign({}, PADRAO, novo);
+    guarda.set(K, cfg);
+    setTimeout(() => toast('Ajustes carregados do link'), 400);
+  } catch (e) {}
+  history.replaceState(null, '', location.pathname + location.search);
+})();
+
+/* ---------- rede ---------- */
+async function getJSON(url, ms = 10000) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: c.signal, headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+const rad = x => x * Math.PI / 180;
+const distKm = (a, b) => { const d = rad(b.lat - a.lat), e = rad(b.lng - a.lng); const h = Math.sin(d / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(e / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
+
+/* comparação de nomes de rua, tolerante a erro de digitação e abreviação */
+const PARADA = new Set(['rua', 'r', 'av', 'avenida', 'avda', 'travessa', 'trav', 'tv', 'alameda', 'al', 'estrada', 'estr', 'rodovia', 'rod', 'praca', 'pca', 'largo', 'viela', 'beco', 'de', 'da', 'do', 'das', 'dos', 'e']);
+const ABREV = { gal: 'general', gen: 'general', dr: 'doutor', dra: 'doutora', cel: 'coronel', pres: 'presidente', sen: 'senador', prof: 'professor', profa: 'professora', eng: 'engenheiro', com: 'comendador', comend: 'comendador', mons: 'monsenhor', sta: 'santa', sto: 'santo', pe: 'padre', cap: 'capitao', ten: 'tenente', mal: 'marechal', alm: 'almirante', dep: 'deputado', ver: 'vereador', maj: 'major', jd: 'jardim', vl: 'vila', pq: 'parque' };
+const toks = s => sem(s).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w && !PARADA.has(w)).map(w => ABREV[w] || w);
+const lev = (a, b) => { const d = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t; } } return d[b.length]; };
+const parecido = (a, b) => {
+  const A = toks(a), B = toks(b);
+  if (!A.length || !B.length) return 0;
+  let ok = 0;
+  for (const x of A) if (B.some(y => y === x || (x.length >= 4 && y.length >= 4 && lev(x, y) <= (x.length >= 7 ? 2 : 1)) || (x.length >= 3 && y.startsWith(x)))) ok++;
+  return ok / A.length;
+};
+
+const rotulo = p => {
+  const rua = p.street || p.name || '';
+  return [rua + (p.housenumber ? ', ' + p.housenumber : ''), p.district || p.locality || '', p.city || ''].filter(Boolean).join(' - ');
+};
+
+async function photon(q, c) {
+  const bb = [c.lng - 0.4, c.lat - 0.35, c.lng + 0.4, c.lat + 0.35].map(x => x.toFixed(4)).join(',');
+  const j = await getJSON(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=10&lat=${c.lat}&lon=${c.lng}&bbox=${bb}`);
+  return j.features || [];
+}
+
+function escolher(feats, p, c) {
+  let best = null;
+  for (const f of feats) {
+    const pr = f.properties || {};
+    if (pr.countrycode && pr.countrycode !== 'BR') continue;
+    const [lng, lat] = f.geometry.coordinates;
+    const d = distKm(c, { lat, lng });
+    if (d > 45) continue;
+    const nomeRua = pr.street || pr.name || '';
+    const sim = parecido(p.rua, nomeRua);
+    if (sim < 0.5) continue;
+    const exato = !!(p.numero && pr.housenumber && sem(pr.housenumber).replace(/\s/g, '') === sem(p.numero));
+    const ehRua = pr.osm_key === 'highway' || !!pr.housenumber;
+    const noBairro = p.bairro && parecido(p.bairro, [pr.district, pr.locality, pr.name].filter(Boolean).join(' ')) >= 0.5;
+    const s = sim * 4 + (exato ? 5 : 0) + (ehRua ? 1.5 : 0) + (noBairro ? 2 : 0) - d / 20;
+    if (!best || s > best.s) best = { s, lat, lng, exato, label: rotulo(pr) };
+  }
+  return best;
+}
+
+async function nominatim(q, c) {
+  const vb = [c.lng - 0.4, c.lat + 0.35, c.lng + 0.4, c.lat - 0.35].map(x => x.toFixed(4)).join(',');
+  const j = await getJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=br&viewbox=${vb}&bounded=1&q=${encodeURIComponent(q)}`);
+  const x = j && j[0];
+  if (!x) return null;
+  const a = x.address || {};
+  return { lat: +x.lat, lng: +x.lon, exato: !!a.house_number, label: [((a.road || x.name || '') + (a.house_number ? ', ' + a.house_number : '')), a.suburb || a.neighbourhood || '', a.city || a.town || ''].filter(Boolean).join(' - ') };
+}
+
+// p = {rua, numero, bairro, cidade?}
+async function acharNoMapa(p) {
+  const c = perto();
+  const cid = Leitor.nomeCidade(p.cidade || cfg.cidade);
+  const tent = [];
+  if (p.numero) tent.push(`${p.rua} ${p.numero} ${cid}`);
+  tent.push(`${p.rua} ${cid}`);
+  if (p.numero) tent.push(`${p.rua} ${p.numero}`);
+  if (p.bairro) tent.push(`${p.rua} ${p.bairro}`);
+  let achado = null;
+  for (const q of [...new Set(tent)]) {
+    try {
+      const b = escolher(await photon(q, c), p, c);
+      if (b && (!achado || b.s > achado.s)) achado = b;
+      if (achado && (achado.exato || !p.numero)) break;
+    } catch (e) { /* tenta a próxima forma */ }
+  }
+  if (!achado || (p.numero && !achado.exato)) {
+    try {
+      const n = await nominatim([p.rua, p.numero, p.bairro, cid].filter(Boolean).join(', '), c);
+      if (n && (n.exato || !achado) && parecido(p.rua, n.label) >= 0.5) achado = n;
+    } catch (e) {}
+  }
+  return achado;
+}
+
+async function rota(a, b) {
+  const caminho = `${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson&alternatives=true`;
+  for (const base of ['https://router.project-osrm.org/route/v1/driving/', 'https://routing.openstreetmap.de/routed-car/route/v1/driving/']) {
+    try {
+      const j = await getJSON(base + caminho, 12000);
+      if (j.code === 'Ok' && j.routes && j.routes.length) {
+        const r = j.routes.reduce((m, x) => x.distance < m.distance ? x : m);   // a mais curta
+        return { km: Math.round(r.distance / 100) / 10, min: Math.max(1, Math.round(r.duration / 60)), linha: r.geometry.coordinates.map(([x, y]) => [y, x]) };
+      }
+    } catch (e) {}
+  }
+  throw new Error('O serviço de rotas não respondeu agora. Tente de novo em alguns segundos.');
+}
+
+async function reverso(p) {
+  try {
+    const j = await getJSON(`https://photon.komoot.io/reverse?lat=${p.lat}&lon=${p.lng}`, 6000);
+    const f = j.features && j.features[0];
+    return f ? rotulo(f.properties) : '';
+  } catch (e) { return ''; }
+}
+
+/* ---------- mapa ---------- */
+let mapa = null, mLoja = null, mCli = null, linha = null;
+const pinoCli = '<svg class="pino" viewBox="0 0 30 40"><path d="M15 39s13-12.2 13-23A13 13 0 0 0 2 16c0 10.8 13 23 13 23Z" fill="#231c19" stroke="#fff" stroke-width="2"/><circle cx="15" cy="15.5" r="5" fill="#fff"/></svg>';
+const pinoLoja = '<svg class="pino loja" viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" fill="#d6311f" stroke="#fff" stroke-width="4"/><circle cx="17" cy="17" r="5" fill="#fff"/></svg>';
+function iniciaMapa() {
+  if (!L_) { $('pMapa').classList.add('hide'); return; }
+  mapa = L_.map('mapa', { zoomControl: true, attributionControl: true }).setView([perto().lat, perto().lng], 13);
+  L_.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+  mapa.attributionControl.setPrefix(false);
+  mapa.on('click', e => marcarCliente({ lat: e.latlng.lat, lng: e.latlng.lng }));
+  desenhaLoja();
+}
+function desenhaLoja() {
+  if (!mapa) return;
+  if (mLoja) mLoja.remove();
+  if (cfg.lat == null) return;
+  mLoja = L_.marker([cfg.lat, cfg.lng], { icon: L_.divIcon({ html: pinoLoja, className: '', iconSize: [34, 34], iconAnchor: [17, 17] }), keyboard: false })
+    .bindTooltip('Pizzaria', { direction: 'top', offset: [0, -16], className: 'etq', permanent: true }).addTo(mapa);
+  if (!mCli) mapa.setView([cfg.lat, cfg.lng], 14);
+}
+function desenhaRota(dest, linhaPts) {
+  if (!mapa) return;
+  if (!mCli) {
+    mCli = L_.marker([dest.lat, dest.lng], { draggable: true, icon: L_.divIcon({ html: pinoCli, className: '', iconSize: [30, 40], iconAnchor: [15, 39] }) })
+      .bindTooltip('Cliente', { direction: 'top', offset: [0, -38], className: 'etq', permanent: true }).addTo(mapa);
+    mCli.on('dragend', () => { const p = mCli.getLatLng(); marcarCliente({ lat: p.lat, lng: p.lng }); });
+  } else mCli.setLatLng([dest.lat, dest.lng]);
+  if (linha) linha.remove();
+  linha = L_.polyline(linhaPts, { color: '#d6311f', weight: 6, opacity: .85, lineCap: 'round' }).addTo(mapa);
+  mapa.fitBounds(linha.getBounds().extend([cfg.lat, cfg.lng]), { paddingTopLeft: [40, 70], paddingBottomRight: [40, 30], maxZoom: 16 });
+}
+
+/* ---------- telas ---------- */
+const estados = ['estVazio', 'estBusca', 'estErro', 'estOk'];
+const mostraEstado = id => estados.forEach(e => $(e).classList.toggle('hide', e !== id));
+const passo = p => {
+  let chegou = false;
+  document.querySelectorAll('#passos li').forEach(li => {
+    if (li.dataset.p === p) { li.className = 'at'; chegou = true; } else li.className = chegou ? '' : 'ok';
+  });
+};
+function erro(txt) { $('erroTxt').textContent = txt; mostraEstado('estErro'); }
+let ultimo = null;
+
+/* ---------- cálculo ---------- */
+let rodada = 0;
+async function calcular(origemTexto) {
+  if (cfg.lat == null) { abrirCfg(); return; }
+  const texto = (origemTexto != null ? origemTexto : $('msg').value).trim();
+  if (!texto) { $('msg').focus(); return; }
+  const minha = ++rodada;
+  ocupado(true);
+  mostraEstado('estBusca'); passo('ler');
+  try {
+    const lido = Leitor.ler(texto);
+    if (!lido) {
+      // texto digitado à mão sem "rua": tenta assim mesmo
+      if (origemTexto != null) return await buscarEMostrar({ rua: texto }, { tipo: 'Endereço digitado' }, minha);
+      return erro('Não achei um endereço nessa mensagem. Peça ao cliente a rua com número, o CEP, ou a localização pelo WhatsApp.');
+    }
+    if (lido.tipo === 'coord') return await rotaEMostrar({ lat: lido.lat, lng: lido.lng }, { label: '', tipo: 'Localização do cliente' }, minha);
+    if (lido.tipo === 'link') return erro('Esse é um link curto do Google Maps, que não dá pra ler automático. Abra o link, veja onde é, e toque nesse ponto no mapa aqui embaixo.');
+    if (lido.tipo === 'cep') {
+      passo('mapa');
+      let v = null;
+      try { v = await getJSON(`https://viacep.com.br/ws/${lido.cep}/json/`, 8000); } catch (e) {}
+      if (!v || v.erro || !v.logradouro) return erro('Não achei esse CEP (ou ele é da cidade toda). Peça o nome da rua e o número.');
+      return await buscarEMostrar({ rua: v.logradouro, numero: lido.numero, bairro: v.bairro, cidade: v.localidade + ' - ' + v.uf }, lido, minha);
+    }
+    return await buscarEMostrar(lido, lido, minha);
+  } catch (e) {
+    if (minha === rodada) erro(e.message || 'Algo deu errado. Tente de novo.');
+  } finally { if (minha === rodada) ocupado(false); }
+}
+
+async function buscarEMostrar(p, extra, minha) {
+  passo('mapa');
+  const a = await acharNoMapa(p);
+  if (minha !== rodada) return;
+  if (!a) return erro(`Não achei "${[p.rua, p.numero].filter(Boolean).join(', ')}" no mapa de ${Leitor.nomeCidade(p.cidade || cfg.cidade)}. Confira o nome da rua ou toque no lugar certo no mapa.`);
+  const avisos = [];
+  if (!p.numero) avisos.push('Veio sem número: a distância é aproximada.');
+  else if (!a.exato) avisos.push(`O número ${p.numero} não está no mapa, então o pino ficou na rua. Se a rua for comprida, arraste o pino pro lugar certo.`);
+  return rotaEMostrar({ lat: a.lat, lng: a.lng }, { label: a.label, comp: extra.comp, ref: extra.ref, avisos }, minha);
+}
+
+async function rotaEMostrar(dest, info, minha) {
+  passo('rota');
+  const r = await rota({ lat: cfg.lat, lng: cfg.lng }, dest);
+  if (minha !== rodada) return;
+  if (!info.label) info.label = (await reverso(dest)) || `${dest.lat.toFixed(5)}, ${dest.lng.toFixed(5)}`;
+  const t = Leitor.taxaPara(r.km, cfg);
+  ultimo = { km: r.km, min: r.min, taxa: t.fora ? null : t.valor, fora: !!t.fora, label: info.label, comp: info.comp || '', ref: info.ref || '', avisos: info.avisos || [] };
+  if (r.km > 3 * (cfg.maxKm || 10)) ultimo.avisos.push('Ficou bem longe. Confira se é a rua certa (pode existir outra com o mesmo nome em outra cidade).');
+  mostraResultado();
+  desenhaRota(dest, r.linha);
+  salvaHist(ultimo);
+}
+
+function mostraResultado() {
+  const r = ultimo;
+  mostraEstado('estOk');
+  const ok = $('estOk'); ok.classList.remove('imprime'); void ok.offsetWidth; ok.classList.add('imprime');
+  $('rPreco').className = 'preco' + (r.fora ? ' fora' : '');
+  $('rPreco').innerHTML = r.fora ? 'Fora da área' : '<small>R$</small>' + esc(brl(r.taxa));
+  $('rChip').textContent = r.fora ? 'Fora da área' : 'Dentro da área';
+  $('rChip').className = 'chip ' + (r.fora ? 'fora' : 'ok');
+  $('rKm').textContent = `${kmTxt(r.km)} km de rota, uns ${r.min} min de carro`;
+  $('rEnd').textContent = r.label;
+  $('rComp').textContent = r.comp; document.querySelectorAll('.xComp').forEach(x => x.classList.toggle('hide', !r.comp));
+  $('rRef').textContent = r.ref; document.querySelectorAll('.xRef').forEach(x => x.classList.toggle('hide', !r.ref));
+  $('rAvisos').innerHTML = r.avisos.map(a => `<p class="av">${esc(a)}</p>`).join('');
+  montaResposta();
+}
+
+function montaResposta() {
+  const r = ultimo; if (!r) return;
+  const p = num($('pedido').value);
+  const troca = t => String(t).split('{taxa}').join(r.fora ? '' : brl(r.taxa)).split('{km}').join(kmTxt(r.km));
+  let t = troca(r.fora ? cfg.msgFora : cfg.msg);
+  const tem = !r.fora && p > 0;
+  $('totais').classList.toggle('hide', !tem);
+  if (tem) {
+    $('tPed').textContent = 'R$ ' + brl(p);
+    $('tEnt').textContent = 'R$ ' + brl(r.taxa);
+    $('tTot').textContent = 'R$ ' + brl(p + r.taxa);
+    t += `\n\nPedido: R$ ${brl(p)}\nEntrega: R$ ${brl(r.taxa)}\n*Total: R$ ${brl(p + r.taxa)}*`;
+  }
+  $('resp').value = t;
+  const ta = $('resp'); ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 4) + 'px';
+}
+
+function marcarCliente(p) {
+  if (cfg.lat == null) { abrirCfg(); return; }
+  const minha = ++rodada;
+  ocupado(true); mostraEstado('estBusca'); passo('rota');
+  const extra = ultimo ? { comp: ultimo.comp, ref: ultimo.ref } : {};
+  rotaEMostrar(p, Object.assign({ label: '', avisos: [] }, extra), minha)
+    .catch(e => { if (minha === rodada) erro(e.message); })
+    .finally(() => { if (minha === rodada) ocupado(false); });
+}
+
+const ocupado = on => { $('bCalc').disabled = on; $('bCalc').textContent = on ? 'Calculando…' : 'Calcular taxa'; };
+
+/* ---------- histórico ---------- */
+function salvaHist(r) {
+  const h = (guarda.get(KH) || []).filter(x => x.label !== r.label);
+  h.unshift({ label: r.label, km: r.km, taxa: r.taxa, fora: r.fora });
+  guarda.set(KH, h.slice(0, 8));
+  desenhaHist();
+}
+function desenhaHist() {
+  const h = guarda.get(KH) || [];
+  $('hist').classList.toggle('hide', !h.length);
+  $('lista').innerHTML = h.map((x, i) => `<li><button type="button" data-i="${i}"><span class="e">${esc(x.label)}</span><span class="v">${x.fora ? 'Fora' : 'R$ ' + esc(brl(x.taxa))}</span><span class="k">${esc(kmTxt(x.km))} km</span></button></li>`).join('');
+}
+$('lista').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const x = (guarda.get(KH) || [])[+b.dataset.i];
+  if (x) { $('q').value = x.label; calcular(x.label); }
+});
+
+/* ---------- ações ---------- */
+$('bCalc').addEventListener('click', () => calcular());
+$('msg').addEventListener('paste', () => setTimeout(() => calcular(), 60));
+$('msg').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); calcular(); } });
+$('pedido').addEventListener('input', montaResposta);
+$('bBuscar').addEventListener('click', () => { const v = $('q').value.trim(); if (v) calcular(v); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') $('bBuscar').click(); });
+$('bLimpar').addEventListener('click', () => {
+  $('msg').value = ''; $('pedido').value = ''; $('q').value = ''; ultimo = null; rodada++;
+  ocupado(false); mostraEstado('estVazio');
+  if (mCli) { mCli.remove(); mCli = null; } if (linha) { linha.remove(); linha = null; }
+  if (mapa) mapa.setView([perto().lat, perto().lng], 14);
+  $('msg').focus();
+});
+
+async function copiar(txt) {
+  try { await navigator.clipboard.writeText(txt); return true; } catch (e) {
+    const t = document.createElement('textarea'); t.value = txt; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} t.remove(); return ok;
+  }
+}
+$('bCopiar').addEventListener('click', async () => {
+  const ok = await copiar($('resp').value);
+  const b = $('bCopiar'), s = b.querySelector('span');
+  s.textContent = ok ? 'Copiado! Agora é só colar no WhatsApp' : 'Selecione o texto e copie';
+  b.classList.toggle('feito', ok);
+  setTimeout(() => { s.textContent = 'Copiar resposta'; b.classList.remove('feito'); }, 2600);
+});
+
+let tTimer = null;
+function toast(t) { $('toast').textContent = t; $('toast').classList.remove('hide'); clearTimeout(tTimer); tTimer = setTimeout(() => $('toast').classList.add('hide'), 2800); }
+
+/* ---------- tela de ajustes ---------- */
+const linhaFaixa = (f = {}) => {
+  const d = document.createElement('div');
+  d.className = 'fx';
+  d.innerHTML = '<input inputmode="decimal" aria-label="Até quantos km" class="fAte"><input inputmode="decimal" aria-label="Taxa em reais" class="fVal"><button type="button" class="x" aria-label="Remover faixa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
+  d.querySelector('.fAte').value = f.ate != null ? kmTxt(f.ate) : '';
+  d.querySelector('.fVal').value = f.valor != null ? brl(f.valor) : '';
+  d.querySelector('.x').addEventListener('click', () => d.remove());
+  $('faixas').appendChild(d);
+};
+const modo = () => $('mKm').checked ? 'km' : 'faixas';
+const trocaModo = () => { $('blocoKm').classList.toggle('hide', modo() !== 'km'); $('blocoFaixas').classList.toggle('hide', modo() === 'km'); };
+$('mFaixas').addEventListener('change', trocaModo);
+$('mKm').addEventListener('change', trocaModo);
+$('bAddFaixa').addEventListener('click', () => { linhaFaixa(); $('faixas').lastElementChild.querySelector('input').focus(); });
+
+function abrirCfg() {
+  const c = cfg;
+  $('cOrigem').value = c.origem || '';
+  $('cCidade').value = c.cidade || '';
+  $('cAchou').classList.toggle('hide', !c.origemFmt);
+  $('cAchou').textContent = c.origemFmt ? 'Achei no mapa: ' + c.origemFmt : '';
+  $(c.modo === 'km' ? 'mKm' : 'mFaixas').checked = true; trocaModo();
+  $('faixas').innerHTML = ''; (c.faixas || []).forEach(linhaFaixa);
+  $('cBase').value = brl(c.base); $('cInclui').value = kmTxt(c.incluiKm); $('cPorKm').value = brl(c.porKm);
+  $('cMax').value = c.maxKm ? kmTxt(c.maxKm) : '';
+  $('cArred').value = String(c.arred);
+  $('cMsg').value = c.msg; $('cMsgFora').value = c.msgFora;
+  $('cfgSub').textContent = c.lat == null
+    ? 'Pra começar: coloque o endereço da pizzaria e os preços de entrega. As faixas abaixo são só um exemplo.'
+    : 'Ficam salvos neste aparelho.';
+  $('bFechar').classList.toggle('hide', c.lat == null);
+  $('cfgErro').classList.add('hide');
+  $('cfg').classList.remove('hide');
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => $('cOrigem').focus(), 50);
+}
+const fecharCfg = () => { if (cfg.lat == null) return; $('cfg').classList.add('hide'); document.body.style.overflow = ''; };
+$('bAjustes').addEventListener('click', abrirCfg);
+$('bFechar').addEventListener('click', fecharCfg);
+$('cfg').addEventListener('click', e => { if (e.target === $('cfg')) fecharCfg(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cfg').classList.contains('hide')) fecharCfg(); });
+
+$('bSalvar').addEventListener('click', async () => {
+  const novo = {
+    origem: $('cOrigem').value.trim(), cidade: $('cCidade').value.trim() || 'Sorocaba - SP', modo: modo(),
+    faixas: [...$('faixas').children].map(d => ({ ate: num(d.querySelector('.fAte').value), valor: num(d.querySelector('.fVal').value) }))
+      .filter(f => f.ate > 0).sort((a, b) => a.ate - b.ate),
+    base: num($('cBase').value), incluiKm: num($('cInclui').value), porKm: num($('cPorKm').value),
+    maxKm: num($('cMax').value), arred: num($('cArred').value),
+    msg: $('cMsg').value.trim() || PADRAO.msg, msgFora: $('cMsgFora').value.trim() || PADRAO.msgFora
+  };
+  const falha = t => { $('cfgErro').textContent = t; $('cfgErro').classList.remove('hide'); };
+  if (!novo.origem) return falha('Coloque o endereço da pizzaria.');
+  if (novo.modo === 'faixas' && !novo.faixas.length) return falha('Coloque pelo menos uma faixa de km com o valor.');
+  $('bSalvar').disabled = true; $('bSalvar').textContent = 'Procurando no mapa…';
+  try {
+    if (novo.origem !== cfg.origem || cfg.lat == null) {
+      const co = Leitor.coord(novo.origem);
+      let ach = null;
+      if (co) ach = { lat: co.lat, lng: co.lng, label: '' };
+      else {
+        const e = Leitor.extrairEndereco(novo.origem) || { rua: novo.origem };
+        ach = await acharNoMapa({ rua: e.rua, numero: e.numero, bairro: e.bairro, cidade: novo.cidade });
+      }
+      if (!ach) return falha('Não achei esse endereço no mapa. Confira o nome da rua, ou cole as coordenadas do Google Maps.');
+      novo.lat = ach.lat; novo.lng = ach.lng;
+      novo.origemFmt = ach.label || (await reverso(ach)) || `${ach.lat.toFixed(5)}, ${ach.lng.toFixed(5)}`;
+    }
+    cfg = Object.assign({}, cfg, novo);
+    guarda.set(K, cfg);
+    mostraSaida(); desenhaLoja();
+    $('cfg').classList.add('hide'); document.body.style.overflow = '';
+    toast('Ajustes salvos');
+  } catch (e) {
+    falha('Não consegui falar com o mapa agora. Confira a internet e tente de novo.');
+  } finally { $('bSalvar').disabled = false; $('bSalvar').textContent = 'Salvar'; }
+});
+
+$('bLink').addEventListener('click', async () => {
+  if (cfg.lat == null) { toast('Salve os ajustes primeiro'); return; }
+  const b = btoa(unescape(encodeURIComponent(JSON.stringify(cfg)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const ok = await copiar(location.origin + location.pathname + '#ajustes=' + b);
+  toast(ok ? 'Link copiado. Mande pro outro celular.' : 'Não deu pra copiar o link');
+});
+
+const mostraSaida = () => { $('saida').textContent = cfg.origemFmt ? 'Saindo de ' + cfg.origemFmt : 'Configure o endereço da pizzaria em Ajustes'; };
+
+/* ---------- instalar como app ---------- */
+let pedidoInstalar = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; $('bInstalar').classList.remove('hide'); });
+$('bInstalar').addEventListener('click', async () => { if (!pedidoInstalar) return; pedidoInstalar.prompt(); await pedidoInstalar.userChoice; pedidoInstalar = null; $('bInstalar').classList.add('hide'); });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* ícone do iPhone (ele só aceita PNG): desenha o pino e gera a imagem aqui */
+try {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 180;
+  const g = cv.getContext('2d'), k = 180 / 512;
+  g.scale(k, k); g.fillStyle = '#d6311f'; g.fillRect(0, 0, 512, 512);
+  g.fillStyle = '#fff'; g.fill(new Path2D('M256 410 175 300a110 110 0 1 1 162 0Z'));
+  g.fillStyle = '#d6311f'; g.beginPath(); g.arc(256, 220, 44, 0, Math.PI * 2); g.fill();
+  $('appleIcon').href = cv.toDataURL('image/png');
+} catch (e) {}
+
+/* ---------- início ---------- */
+mostraSaida();
+desenhaHist();
+iniciaMapa();
+if (cfg.lat == null) abrirCfg();
+}
+</script>
+</body>
+</html>
