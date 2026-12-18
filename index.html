@@ -261,6 +261,8 @@ dd{margin:0;overflow-wrap:anywhere}
 .acoes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
 .compart{margin-top:22px;padding-top:18px;border-top:2px dashed var(--linha)}
 .compart button{width:100%}
+.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;flex:none;accent-color:var(--tomate)}
 </style>
 <div id="cfg" class="hide" role="dialog" aria-modal="true" aria-labelledby="hCfg">
   <div class="folha">
@@ -298,6 +300,10 @@ dd{margin:0;overflow-wrap:anywhere}
         <div><label for="cInclui">Km inclusos na mínima</label><input id="cInclui" inputmode="decimal"></div>
         <div><label for="cPorKm">R$ por km a mais</label><input id="cPorKm" inputmode="decimal"></div>
       </div>
+    </div>
+
+    <div class="campo">
+      <label class="chk"><input type="checkbox" id="cInteiro"><span>Contar só os km inteiros (2,9 km conta como 2 km)</span></label>
     </div>
 
     <div class="g2 campo">
@@ -352,8 +358,8 @@ const sem = Leitor.sem;
 const CENTRO = { lat: -23.5015, lng: -47.4526 };   // Sorocaba
 const PADRAO = {
   origem: '', origemFmt: '', lat: null, lng: null, cidade: 'Sorocaba - SP',
-  modo: 'faixas', faixas: [{ ate: 2, valor: 5 }, { ate: 4, valor: 7 }, { ate: 6, valor: 9 }, { ate: 8, valor: 12 }],
-  base: 5, incluiKm: 2, porKm: 1.5, maxKm: 10, arred: 0.5,
+  modo: 'faixas', faixas: [{ ate: 2, valor: 5 }, { ate: 4, valor: 7 }, { ate: 6, valor: 10 }, { ate: 8, valor: 12 }, { ate: 10, valor: 15 }],
+  kmInteiro: true, base: 5, incluiKm: 2, porKm: 1.5, maxKm: 10, arred: 0.5,
   msg: 'A taxa de entrega pro seu endereço fica R$ {taxa} ({km} km).',
   msgFora: 'Poxa, seu endereço fica a {km} km e está fora da nossa área de entrega. Se quiser, pode retirar aqui na pizzaria!'
 };
@@ -375,6 +381,11 @@ const perto = () => cfg.lat != null ? { lat: cfg.lat, lng: cfg.lng } : CENTRO;
   } catch (e) {}
   history.replaceState(null, '', location.pathname + location.search);
 })();
+
+// quem ainda tinha a tabela de exemplo antiga passa para a tabela da pizzaria
+if (JSON.stringify(cfg.faixas) === '[{"ate":2,"valor":5},{"ate":4,"valor":7},{"ate":6,"valor":9},{"ate":8,"valor":12}]') {
+  cfg.faixas = PADRAO.faixas; cfg.kmInteiro = true; guarda.set(K, cfg);
+}
 
 /* ---------- rede ---------- */
 async function getJSON(url, ms = 10000) {
@@ -580,8 +591,9 @@ async function rotaEMostrar(dest, info, minha) {
   const r = await rota({ lat: cfg.lat, lng: cfg.lng }, dest);
   if (minha !== rodada) return;
   if (!info.label) info.label = (await reverso(dest)) || `${dest.lat.toFixed(5)}, ${dest.lng.toFixed(5)}`;
-  const t = Leitor.taxaPara(r.km, cfg);
-  ultimo = { km: r.km, min: r.min, taxa: t.fora ? null : t.valor, fora: !!t.fora, label: info.label, comp: info.comp || '', ref: info.ref || '', avisos: info.avisos || [] };
+  const conta = cfg.kmInteiro ? Math.floor(r.km + 1e-9) : r.km;   // 2,9 km conta como 2 km
+  const t = Leitor.taxaPara(conta, cfg);
+  ultimo = { km: r.km, min: r.min, conta, taxa: t.fora ? null : t.valor, fora: !!t.fora, label: info.label, comp: info.comp || '', ref: info.ref || '', avisos: info.avisos || [] };
   if (r.km > 3 * (cfg.maxKm || 10)) ultimo.avisos.push('Ficou bem longe. Confira se é a rua certa (pode existir outra com o mesmo nome em outra cidade).');
   mostraResultado();
   desenhaRota(dest, r.linha);
@@ -596,7 +608,8 @@ function mostraResultado() {
   $('rPreco').innerHTML = r.fora ? 'Fora da área' : '<small>R$</small>' + esc(brl(r.taxa));
   $('rChip').textContent = r.fora ? 'Fora da área' : 'Dentro da área';
   $('rChip').className = 'chip ' + (r.fora ? 'fora' : 'ok');
-  $('rKm').textContent = `${kmTxt(r.km)} km de rota, uns ${r.min} min de carro`;
+  const conta = cfg.kmInteiro && r.conta !== r.km ? ` (conta como ${r.conta} km)` : '';
+  $('rKm').textContent = `${kmTxt(r.km)} km de rota${conta}, uns ${r.min} min de carro`;
   $('rEnd').textContent = r.label;
   $('rComp').textContent = r.comp; document.querySelectorAll('.xComp').forEach(x => x.classList.toggle('hide', !r.comp));
   $('rRef').textContent = r.ref; document.querySelectorAll('.xRef').forEach(x => x.classList.toggle('hide', !r.ref));
@@ -708,11 +721,12 @@ function abrirCfg() {
   $(c.modo === 'km' ? 'mKm' : 'mFaixas').checked = true; trocaModo();
   $('faixas').innerHTML = ''; (c.faixas || []).forEach(linhaFaixa);
   $('cBase').value = brl(c.base); $('cInclui').value = kmTxt(c.incluiKm); $('cPorKm').value = brl(c.porKm);
+  $('cInteiro').checked = c.kmInteiro !== false;
   $('cMax').value = c.maxKm ? kmTxt(c.maxKm) : '';
   $('cArred').value = String(c.arred);
   $('cMsg').value = c.msg; $('cMsgFora').value = c.msgFora;
   $('cfgSub').textContent = c.lat == null
-    ? 'Pra começar: coloque o endereço da pizzaria e os preços de entrega. As faixas abaixo são só um exemplo.'
+    ? 'Pra começar: coloque o endereço da pizzaria. Os preços já vêm com a tabela da Fornalha: confira abaixo.'
     : 'Ficam salvos neste aparelho.';
   $('bFechar').classList.toggle('hide', c.lat == null);
   $('cfgErro').classList.add('hide');
@@ -732,7 +746,7 @@ $('bSalvar').addEventListener('click', async () => {
     faixas: [...$('faixas').children].map(d => ({ ate: num(d.querySelector('.fAte').value), valor: num(d.querySelector('.fVal').value) }))
       .filter(f => f.ate > 0).sort((a, b) => a.ate - b.ate),
     base: num($('cBase').value), incluiKm: num($('cInclui').value), porKm: num($('cPorKm').value),
-    maxKm: num($('cMax').value), arred: num($('cArred').value),
+    kmInteiro: $('cInteiro').checked, maxKm: num($('cMax').value), arred: num($('cArred').value),
     msg: $('cMsg').value.trim() || PADRAO.msg, msgFora: $('cMsgFora').value.trim() || PADRAO.msgFora
   };
   const falha = t => { $('cfgErro').textContent = t; $('cfgErro').classList.remove('hide'); };
