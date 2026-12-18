@@ -423,7 +423,7 @@ async function photon(q, c) {
   return j.features || [];
 }
 
-function escolher(feats, p, c) {
+function escolher(feats, p, c, cid) {
   let best = null;
   for (const f of feats) {
     const pr = f.properties || {};
@@ -437,7 +437,9 @@ function escolher(feats, p, c) {
     const exato = !!(p.numero && pr.housenumber && sem(pr.housenumber).replace(/\s/g, '') === sem(p.numero));
     const ehRua = pr.osm_key === 'highway' || !!pr.housenumber;
     const noBairro = p.bairro && parecido(p.bairro, [pr.district, pr.locality, pr.name].filter(Boolean).join(' ')) >= 0.5;
-    const s = sim * 4 + (exato ? 5 : 0) + (ehRua ? 1.5 : 0) + (noBairro ? 2 : 0) - d / 20;
+    // rua com o mesmo nome em cidade vizinha (ex.: Araçoiaba) perde pra da cidade da pizzaria
+    const naCidade = !!(cid && pr.city && sem(pr.city) === sem(cid));
+    const s = sim * 4 + (exato ? 5 : 0) + (ehRua ? 1.5 : 0) + (noBairro ? 2 : 0) + (naCidade ? 3 : 0) - d / 20;
     if (!best || s > best.s) best = { s, lat, lng, exato, label: rotulo(pr) };
   }
   return best;
@@ -464,7 +466,7 @@ async function acharNoMapa(p) {
   let achado = null;
   for (const q of [...new Set(tent)]) {
     try {
-      const b = escolher(await photon(q, c), p, c);
+      const b = escolher(await photon(q, c), p, c, cid);
       if (b && (!achado || b.s > achado.s)) achado = b;
       if (achado && (achado.exato || !p.numero)) break;
     } catch (e) { /* tenta a próxima forma */ }
